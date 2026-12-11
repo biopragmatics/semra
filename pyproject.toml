@@ -58,11 +58,11 @@ dependencies = [
     "bioregistry>=0.14.0",
     "bioversions>=0.10.11",
     "biomappings>=0.6.0",
-    "pyobo>=0.14.1",
+    "pyobo>=0.14.3",
     "typing-extensions",
     "zenodo-client>=0.4.2",
     "ssslm>=0.3.0",
-    "curies>=0.15.0",
+    "curies>=0.15.7",
     "jinja2",  # used in neo4j generation
     "class-resolver>=0.7.1",
     "pyyaml",

@@ -147,6 +147,7 @@ from sssom_pydantic import MappingSet
 from tqdm.auto import tqdm
 from tqdm.contrib.logging import logging_redirect_tqdm
 
+from curies.subsetting import Expression as SubsetExpression
 from semra.api import (
     Mutation,
     apply_mutations,
@@ -155,7 +156,6 @@ from semra.api import (
     filter_prefixes,
     filter_self_matches,
     filter_subsets,
-    hydrate_subsets,
     keep_prefixes,
     prioritize,
     validate_mappings,
@@ -810,7 +810,7 @@ class Configuration(BaseModel):
         """Get the full subset filter lists based on the parent configuration."""
         if not self.subsets:
             return {}
-        return hydrate_subsets(self.subsets, progress=progress)
+        return pyobo.get_subsets(self.subsets)
 
     def _get_zenodo_metadata(self) -> zenodo_client.Metadata:
         if not self.creators:

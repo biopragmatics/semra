@@ -21,6 +21,8 @@ from typing import (
     overload,
 )
 
+from curies.subsetting import Expression as SubsetExpression
+
 import bioregistry
 import curies.api
 import networkx as nx
@@ -831,7 +833,7 @@ def filter_minimum_confidence(
 
 
 def hydrate_subsets(
-    subset_configuration: SubsetConfiguration,
+    subset_configuration: SubsetExpression,
     *,
     progress: bool = True,
 ) -> SubsetConfiguration:
@@ -849,13 +851,14 @@ def hydrate_subsets(
 
     .. code-block:: python
 
-        from semra.api import hydrate_subsets, filter_subsets
+        import pyobo
+        from semra.api import filter_subsets
 
         configuration = {
             "mesh": ["mesh:D002477"],
             # and so on
         }
-        prefix_to_references = hydrate_subsets(configuration)
+        prefix_to_references = pyobo.get_subsets(configuration)
 
     It's also possible to use parents outside the vocabulary, such as when search for
     entity type in UMLS:
@@ -876,33 +879,11 @@ def hydrate_subsets(
             ],
             # and so on
         }
-        prefix_to_references = hydrate_subsets(configuration)
+        prefix_to_references = pyobo.get_subsets(configuration)
     """
     import pyobo
 
-    rv: dict[str, set[Reference]] = {}
-    # do lookup of the hierarchy and lookup of ancestors in 2 steps to allow for
-    # querying parents inside a resource that aren't defined by it (e.g., sty terms in umls)
-    for prefix, parents in subset_configuration.items():
-        try:
-            hierarchy = pyobo.get_hierarchy(
-                prefix, include_part_of=False, include_has_member=False, progress=progress
-            )
-        except RuntimeError:  # e.g., no build
-            rv[prefix] = set()
-        except Exception as e:
-            raise ValueError(f"Failed on {prefix}") from e
-        else:
-            rv[prefix] = {
-                descendant
-                for parent in parents
-                for descendant in nx.ancestors(hierarchy, parent) or []
-                if descendant.prefix == prefix
-            }
-            for parent in parents:
-                if parent.prefix == prefix:
-                    rv[prefix].add(parent)
-    return {k: sorted(v) for k, v in rv.items()}
+    return pyobo.get_subsets(subset_configuration)
 
 
 def filter_subsets(
@@ -935,7 +916,7 @@ def filter_subsets(
 
         mappings = [...]
         configuration = {"mesh": [Reference.from_curie("mesh:D002477")]}
-        prefix_to_identifiers = hydrate_subsets(configuration)
+        prefix_to_identifiers = pyobo.get_subsets(configuration)
         filter_subsets(mappings, prefix_to_identifiers)
     """
     clean_prefix_to_identifiers = _clean_subset_configuration(prefix_to_references)
@@ -1171,7 +1152,7 @@ def get_observed_terms(mappings: t.Iterable[Mapping]) -> PrefixIdentifierDict:
 
 def get_terms(
     prefixes: list[str],
-    subset_configuration: SubsetConfiguration | None = None,
+    subset_configuration: SubsetExpression | None = None,
     *,
     progress: bool = True,
     logging_tag: str | None = None,
@@ -1189,16 +1170,16 @@ def get_terms(
     _e = partial(s_log, logging_tag)
 
     if subset_configuration is None:
-        hydrated_subset_configuration: SubsetConfiguration = {}
+        subsets: SubsetExpression = {}
     else:
         with echo_timed(logging_tag, "hydrating subsets"):
-            hydrated_subset_configuration = hydrate_subsets(subset_configuration, progress=progress)
+            subsets = pyobo.get_subsets(subset_configuration, progress=progress)
 
     prefix_to_identifiers: dict[str, set[str]] = {}
     for prefix in tqdm(prefixes, desc="Getting terms", unit_scale=True, leave=False):
         with echo_timed(logging_tag, "getting terms", f"for {prefix}"):
             identifiers = pyobo.get_ids(prefix, progress=progress)
-            if subset := set(hydrated_subset_configuration.get(prefix) or []):
+            if subset := set(subsets.get(prefix) or []):
                 _e(f"  got {len(identifiers):,} terms to subset")
                 prefix_to_identifiers[prefix] = {
                     identifier
